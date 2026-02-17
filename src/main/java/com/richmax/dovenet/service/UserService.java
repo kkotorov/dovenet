@@ -17,6 +17,9 @@ public interface UserService {
      */
     User registerUser(String username, String email, String password);
 
+    // Google Login
+    User loginOrRegisterWithGoogle(String email, String googleId, String firstName, String lastName, String pictureUrl);
+
     void generateAndSendVerificationEmail(User user);
 
     boolean verifyEmail(String token);
@@ -27,10 +30,8 @@ public interface UserService {
 
     UserDTO convertToDto(User user);
 
-    // New secure email change flow
-    void initiateEmailChange(String currentEmail, String newEmail, String password);
-    
-    boolean finalizeEmailChange(String token);
+    // Removed insecure changeEmail method
+    // User changeEmail(String email, String newEmail, String currentPassword);
 
     User changePassword(String email, String oldPassword, String newPassword);
 
@@ -51,4 +52,9 @@ public interface UserService {
 
     // FOR TESTING ONLY
     void expireSubscriptionNow(String email);
+
+    // New secure email change flow
+    void initiateEmailChange(String currentEmail, String newEmail, String password);
+    
+    boolean finalizeEmailChange(String token);
 }

@@ -23,7 +23,11 @@ public class User {
     @Column(unique = true)
     private String email;
 
+    @Column(nullable = true) // Nullable for Google/Social login users
     private String password;
+
+    @Column(unique = true)
+    private String googleId; // Store Google's unique user ID
 
     @OneToMany(mappedBy = "owner", cascade = CascadeType.ALL)
     private List<Pigeon> pigeons;

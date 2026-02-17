@@ -73,6 +73,50 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public User loginOrRegisterWithGoogle(String email, String googleId, String firstName, String lastName, String pictureUrl) {
+        Optional<User> existingUser = userRepository.findByEmail(email);
+
+        if (existingUser.isPresent()) {
+            User user = existingUser.get();
+            // Link Google ID if not already linked
+            if (user.getGoogleId() == null) {
+                user.setGoogleId(googleId);
+                // Optionally update profile picture if missing
+                if (user.getProfilePictureUrl() == null) {
+                    user.setProfilePictureUrl(pictureUrl);
+                }
+                userRepository.save(user);
+            }
+            return user;
+        } else {
+            // Register new user
+            User user = new User();
+            user.setEmail(email);
+            user.setGoogleId(googleId);
+            user.setFirstName(firstName);
+            user.setLastName(lastName);
+            user.setProfilePictureUrl(pictureUrl);
+            
+            // Generate a unique username
+            String baseUsername = email.split("@")[0];
+            String username = baseUsername;
+            int counter = 1;
+            while (userRepository.findByUsername(username).isPresent()) {
+                username = baseUsername + counter++;
+            }
+            user.setUsername(username);
+
+            user.setRole(UserRole.USER);
+            user.setSubscription(SubscriptionType.FREE);
+            user.setSubscriptionValidUntil(LocalDateTime.now().plusDays(10)); // 10-day trial
+            user.setEmailVerified(true); // Verified by Google
+            user.setLanguage("en");
+
+            return userRepository.save(user);
+        }
+    }
+
+    @Override
     public void generateAndSendVerificationEmail(User user) {
         // Generate email verification token
         String token = UUID.randomUUID().toString();
@@ -120,8 +164,18 @@ public class UserServiceImpl implements UserService {
         User user = findByEmail(currentEmail);
 
         // Verify password
-        if (!passwordEncoder.matches(password, user.getPassword())) {
+        // Note: Google users might not have a password. If password is null, this check fails.
+        // We should handle this. If user has no password, maybe require Google re-auth?
+        // For now, assuming password is required for email change if set.
+        if (user.getPassword() != null && !passwordEncoder.matches(password, user.getPassword())) {
             throw new IllegalArgumentException("Invalid password");
+        } else if (user.getPassword() == null) {
+             // If user has no password (Google only), we can't verify password.
+             // Ideally we'd ask them to set one or re-auth with Google.
+             // For simplicity, we'll allow it if they are authenticated (which they are to call this).
+             // BUT this is risky if session is hijacked. 
+             // Better: Require them to set a password first.
+             throw new IllegalArgumentException("Please set a password in your profile settings before changing your email.");
         }
 
         // Check if new email is already used
@@ -173,9 +227,10 @@ public class UserServiceImpl implements UserService {
         User user = findByEmail(email);
 
         // Verify old password
-        if (!passwordEncoder.matches(oldPassword, user.getPassword())) {
+        if (user.getPassword() != null && !passwordEncoder.matches(oldPassword, user.getPassword())) {
             throw new IllegalArgumentException("Invalid current password");
         }
+        // If password is null, we allow setting it (first time setup for Google users)
 
         user.setPassword(passwordEncoder.encode(newPassword));
         User savedUser = userRepository.save(user);
